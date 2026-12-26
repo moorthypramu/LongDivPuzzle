@@ -1,0 +1,2443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Long Division Puzzle Generator</title>
+<style>
+  :root {
+    --bg-dark: #0b2f3b;
+    --bg-board: #124654;
+    --bg-board-edge: #0a2933;
+    --box-bg: rgba(10, 35, 45, 0.55);
+    --box-border: #8fd6e3;
+    --box-focus: #00f0ff;
+    --box-filled: #ffffff;
+    --box-correct: #35e87a;
+    --box-wrong: #ff4d6d;
+    --box-reveal: #ffc857;
+    --box-hint: #38bdf8;
+    --text-main: #e9f8fb;
+    --text-muted: #8cb8c4;
+    --accent: #00d2e8;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 50% 20%, #164e5e 0%, #09232c 100%);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 12px 40px;
+  }
+
+  .app-container {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: rgba(9, 34, 44, 0.7);
+    border: 1px solid rgba(143, 214, 227, 0.25);
+    border-radius: 14px;
+    padding: 12px 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  h1 {
+    font-size: 1.2rem;
+    margin: 0;
+    letter-spacing: 0.5px;
+    color: #dff8ff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  h1 span.badge {
+    font-size: 0.7rem;
+    background: var(--accent);
+    color: #06232b;
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-weight: 700;
+  }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  select, button {
+    font-family: inherit;
+    font-size: 0.88rem;
+    border-radius: 8px;
+    border: 1px solid rgba(143, 214, 227, 0.45);
+    background: #123f4e;
+    color: var(--text-main);
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    outline: none;
+  }
+
+  select:hover, button:hover {
+    background: #195365;
+    border-color: var(--box-focus);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: none;
+  }
+
+  button.primary {
+    background: linear-gradient(135deg, #00b4cc, #00879e);
+    border-color: #4ce6ff;
+    color: #032028;
+    font-weight: 700;
+  }
+
+  button.primary:hover { filter: brightness(1.12); }
+
+  button.warn {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    border-color: #fde68a;
+    color: #1c1202;
+    font-weight: 700;
+  }
+
+  button.success {
+    background: linear-gradient(135deg, #22c55e, #15803d);
+    border-color: #86efac;
+    color: #031a0b;
+    font-weight: 700;
+  }
+
+  button.hint-btn {
+    background: linear-gradient(135deg, #38bdf8, #0284c7);
+    border-color: #bae6fd;
+    color: #04202e;
+    font-weight: 700;
+  }
+
+  button.logic-btn {
+    background: linear-gradient(135deg, #a855f7, #7e22ce);
+    border-color: #e9d5ff;
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  /* HUD Bar: Timer + Entry Indicator */
+  .hud-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    background: rgba(9, 34, 44, 0.65);
+    border: 1px solid rgba(143, 214, 227, 0.22);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+
+  .timer-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #7ef4ff;
+  }
+
+  .timer-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-family: inherit;
+  }
+
+  .entry-status-pill {
+    background: rgba(0, 210, 232, 0.14);
+    border: 1px solid rgba(0, 210, 232, 0.45);
+    border-radius: 99px;
+    padding: 4px 14px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #baf6ff;
+    white-space: nowrap;
+  }
+
+  .progress-summary {
+    text-align: right;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+  }
+
+  /* Entry indicator dots strip */
+  .indicator-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    justify-content: center;
+    padding: 4px 10px;
+  }
+
+  .ind-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(143, 214, 227, 0.12);
+    border: 1px solid rgba(143, 214, 227, 0.35);
+    color: var(--text-muted);
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
+
+  .ind-dot.active {
+    border-color: var(--box-focus);
+    background: rgba(0, 240, 255, 0.25);
+    color: #fff;
+    box-shadow: 0 0 8px var(--box-focus);
+    transform: scale(1.1);
+  }
+
+  .ind-dot.filled { border-color: #9beeff; color: #fff; }
+
+  .ind-dot.correct {
+    background: rgba(53, 232, 122, 0.25);
+    border-color: var(--box-correct);
+    color: var(--box-correct);
+  }
+
+  .ind-dot.wrong {
+    background: rgba(255, 77, 109, 0.25);
+    border-color: var(--box-wrong);
+    color: var(--box-wrong);
+  }
+
+  .ind-dot.revealed {
+    background: rgba(255, 200, 87, 0.25);
+    border-color: var(--box-reveal);
+    color: var(--box-reveal);
+  }
+
+  .ind-dot.hinted {
+    background: rgba(56, 189, 248, 0.25);
+    border-color: var(--box-hint);
+    color: var(--box-hint);
+  }
+
+  /* Chalkboard Puzzle Area */
+  .board-wrapper {
+    background: linear-gradient(160deg, #144d5c 0%, #0d3743 100%);
+    border: 3px solid #1f6578;
+    border-radius: 18px;
+    padding: 28px 16px 34px;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.45), 0 12px 32px rgba(0,0,0,0.4);
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+  }
+
+  .division-grid {
+    display: grid;
+    grid-template-columns: 52px 28px repeat(var(--div-len, 3), 52px);
+    row-gap: 8px;
+    column-gap: 8px;
+    align-items: center;
+    justify-items: center;
+    position: relative;
+  }
+
+  /* Box styling */
+  .box-wrap {
+    position: relative;
+    width: 48px;
+    height: 48px;
+  }
+
+  .box-input, .box-given {
+    width: 48px;
+    height: 48px;
+    border-radius: 7px;
+    border: 2px solid var(--box-border);
+    background: var(--box-bg);
+    color: #ffffff;
+    font-size: 1.45rem;
+    font-weight: 700;
+    text-align: center;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    outline: none;
+    transition: all 0.16s ease;
+    user-select: text;
+  }
+
+  .box-input:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
+  .box-given {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-color: #c9f4ff;
+    background: rgba(16, 62, 77, 0.75);
+    color: #ffffff;
+    box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.2);
+    cursor: default;
+  }
+
+  .box-input:focus {
+    border-color: var(--box-focus);
+    box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.25), 0 0 14px rgba(0, 240, 255, 0.5);
+    background: rgba(6, 44, 58, 0.9);
+  }
+
+  .box-input.filled { border-color: #a9e9f5; color: #fff; }
+
+  .box-input.correct {
+    border-color: var(--box-correct);
+    color: var(--box-correct);
+    box-shadow: 0 0 10px rgba(53, 232, 122, 0.45);
+  }
+
+  .box-input.wrong {
+    border-color: var(--box-wrong);
+    color: var(--box-wrong);
+    box-shadow: 0 0 10px rgba(255, 77, 109, 0.5);
+    animation: shake 0.25s ease;
+  }
+
+  .box-input.revealed {
+    border-color: var(--box-reveal);
+    color: var(--box-reveal);
+    background: rgba(65, 45, 5, 0.45);
+    box-shadow: 0 0 10px rgba(255, 200, 87, 0.4);
+  }
+
+  .box-input.hinted {
+    border-color: var(--box-hint);
+    color: var(--box-hint);
+    background: rgba(8, 47, 73, 0.6);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+  }
+
+  /* Per-box indicator dot */
+  .box-indicator {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #427c8c;
+    border: 2px solid #0c323e;
+    pointer-events: none;
+    transition: all 0.15s ease;
+  }
+
+  .box-wrap.is-active .box-indicator {
+    background: var(--box-focus);
+    box-shadow: 0 0 8px var(--box-focus);
+    transform: scale(1.2);
+  }
+
+  .box-wrap.is-filled .box-indicator { background: #d8f8ff; }
+  .box-wrap.is-correct .box-indicator { background: var(--box-correct); }
+  .box-wrap.is-wrong .box-indicator { background: var(--box-wrong); }
+  .box-wrap.is-revealed .box-indicator { background: var(--box-reveal); }
+  .box-wrap.is-hinted .box-indicator { background: var(--box-hint); }
+
+  /* Division Bracket Pieces */
+  .quotient-bar {
+    grid-column: 2 / span calc(var(--div-len, 3) + 1);
+    height: 4px;
+    background: #c9f6ff;
+    border-radius: 4px;
+    width: 100%;
+    margin-bottom: 2px;
+    box-shadow: 0 0 6px rgba(201, 246, 255, 0.4);
+  }
+
+  .bracket-symbol {
+    font-size: 2.4rem;
+    font-weight: 300;
+    color: #c9f6ff;
+    line-height: 1;
+    transform: scaleY(1.15) translateX(2px);
+    text-shadow: 0 0 8px rgba(201, 246, 255, 0.35);
+  }
+
+  .div-line {
+    height: 3px;
+    background: #b9effa;
+    width: 100%;
+    border-radius: 3px;
+    box-shadow: 0 0 5px rgba(185, 239, 250, 0.35);
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+
+  .status-banner {
+    text-align: center;
+    min-height: 28px;
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: 0.3px;
+    color: #7ef4ff;
+  }
+
+  .status-banner.solved {
+    color: #4ade80;
+    text-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+  }
+
+  .status-banner.revealed-text { color: var(--box-reveal); }
+
+  .help-text {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  /* Intro / Language Selection Overlay */
+  .intro-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 22, 28, 0.82);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+  }
+
+  .intro-overlay.hidden { display: none !important; }
+
+  .intro-card {
+    max-width: 540px;
+    width: 100%;
+    background: linear-gradient(160deg, #17576a, #0c3642);
+    border: 2px solid #2d7f96;
+    border-radius: 20px;
+    padding: 28px 24px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 0 30px rgba(0,0,0,0.3);
+    text-align: center;
+  }
+
+  .intro-title-en {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #dff8ff;
+  }
+
+  .intro-title-ml {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #7ef4ff;
+    margin-top: 4px;
+  }
+
+  .intro-desc {
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: #c9eef5;
+    margin: 16px 0 8px;
+  }
+
+  .intro-instr {
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: #9fcbd6;
+    margin: 8px 0 18px;
+  }
+
+  .lang-section-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #baf6ff;
+    margin-bottom: 12px;
+  }
+
+  .lang-buttons {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .lang-btn {
+    font-size: 1.1rem;
+    font-weight: 700;
+    padding: 14px 28px;
+    border-radius: 12px;
+    border: 2px solid #4ce6ff;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-width: 140px;
+  }
+
+  .lang-btn.en {
+    background: linear-gradient(135deg, #00b4cc, #00879e);
+    color: #032028;
+  }
+
+  .lang-btn.ml {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #1c1202;
+    border-color: #fde68a;
+  }
+
+  .lang-btn:hover {
+    transform: scale(1.05);
+    filter: brightness(1.1);
+  }
+
+  /* Logic Details Modal */
+  .logic-card {
+    max-width: 760px;
+    width: 100%;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    padding: 22px 24px;
+  }
+
+  .logic-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid rgba(126, 244, 255, 0.3);
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+  }
+
+  .logic-content {
+    overflow-y: auto;
+    padding-right: 6px;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: #d9f6fc;
+  }
+
+  .logic-content h3 {
+    color: #7ef4ff;
+    margin: 14px 0 6px;
+    font-size: 1rem;
+    border-bottom: 1px solid rgba(126, 244, 255, 0.25);
+    padding-bottom: 4px;
+  }
+
+  .logic-content ul,
+  .logic-content ol {
+    margin: 4px 0 8px 20px;
+    padding: 0;
+  }
+
+  .logic-content li { margin-bottom: 6px; }
+
+  .logic-cand {
+    display: inline-block;
+    margin-top: 4px;
+    color: #fde68a;
+  }
+
+  .logic-digit {
+    display: inline-block;
+    min-width: 22px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: rgba(255, 200, 87, 0.2);
+    border: 1px solid var(--box-reveal);
+    color: var(--box-reveal);
+    font-weight: 700;
+    text-align: center;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+  }
+
+  .logic-note {
+    color: #fde68a;
+    font-style: italic;
+  }
+
+  /* Hint Log */
+  .hint-log-panel {
+    display: none;
+    background: rgba(9, 34, 44, 0.65);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .hint-log-panel h4 {
+    margin: 0 0 6px;
+    color: #7dd3fc;
+    font-size: 0.9rem;
+  }
+
+  .hint-log-panel ol {
+    margin: 0 0 0 18px;
+    padding: 0;
+  }
+
+  .hint-log-panel li { margin-bottom: 4px; }
+
+  @media (max-width: 520px) {
+    .hud-bar {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      text-align: center;
+    }
+    .progress-summary { text-align: center; }
+    .division-grid {
+      grid-template-columns: 44px 22px repeat(var(--div-len, 3), 44px);
+      column-gap: 5px;
+    }
+    .box-wrap, .box-input, .box-given {
+      width: 40px;
+      height: 40px;
+      font-size: 1.2rem;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <header>
+    <h1>
+      <span data-i18n="app_title">Long Division Puzzle</span>
+      <span class="badge" data-i18n="badge">Cryptarithm</span>
+    </h1>
+    <div class="controls-row">
+      <select id="modeSelect" title="Choose puzzle type">
+        <option value="random_any" selected data-i18n="mode_random_any">Random Puzzle (Mixed Styles)</option>
+        <option value="random_type1" data-i18n="mode_random_type1">Random Image-1 Style (R = 0)</option>
+        <option value="random_type2" data-i18n="mode_random_type2">Random Image-2 Style (1-box step 2, R > 0)</option>
+        <option value="random_3d1d" data-i18n="mode_random_3d1d">Random 3-digit ÷ 1-digit (Any)</option>
+        <option value="random_4d1d" data-i18n="mode_random_4d1d">Random 4-digit ÷ 1-digit</option>
+        <option value="img1_exact" data-i18n="mode_img1_exact">Exact Image 1 (952 ÷ 8 = 119)</option>
+        <option value="img2_exact" data-i18n="mode_img2_exact">Exact Image 2 (895 ÷ 8 = 111 R 7)</option>
+      </select>
+      <select id="difficultySelect" title="Difficulty">
+        <option value="easy" data-i18n="diff_easy">Easy</option>
+        <option value="medium" selected data-i18n="diff_medium">Medium</option>
+        <option value="hard" data-i18n="diff_hard">Hard</option>
+      </select>
+      <button id="newPuzzleBtn" class="primary" data-i18n="new_puzzle">New Puzzle</button>
+      <button id="changeLangBtn" data-i18n="change_language">Language</button>
+    </div>
+  </header>
+
+  <div class="hud-bar">
+    <div class="timer-box">
+      <span class="timer-label" data-i18n="time_label">Time</span>
+      <span id="timerDisplay">00:00.0</span>
+      <button id="pauseBtn" style="padding:4px 8px; font-size:0.75rem;" data-i18n="pause">Pause</button>
+      <button id="resetTimerBtn" style="padding:4px 8px; font-size:0.75rem;" data-i18n="reset">Reset</button>
+    </div>
+
+    <div class="entry-status-pill" id="entryIndicator">
+      Entry #1 / 0
+    </div>
+
+    <div class="progress-summary" id="progressSummary">
+      Filled: 0 / 0
+    </div>
+  </div>
+
+  <div class="indicator-strip" id="indicatorStrip"></div>
+
+  <div class="board-wrapper">
+    <div class="division-grid" id="divisionGrid" style="--div-len: 3;"></div>
+  </div>
+
+  <div class="status-banner" id="statusBanner">Fill in all missing digits to complete the division</div>
+
+  <div id="hintLogPanel" class="hint-log-panel">
+    <h4 id="hintLogTitle">Hint Log</h4>
+    <ol id="hintLogList"></ol>
+  </div>
+
+  <div class="controls-row" style="justify-content:center; margin-top:4px;">
+    <button id="hintBtn" class="hint-btn" data-i18n="hint">Hint</button>
+    <button id="checkBtn" class="success" data-i18n="check_answer">Check Answer</button>
+    <button id="showAnswerBtn" class="warn" data-i18n="show_answer">Show Answer</button>
+    <button id="logicBtn" class="logic-btn" style="display:none;" data-i18n="logic_details">Logic Details</button>
+    <button id="clearBtn" data-i18n="clear_entries">Clear Entries</button>
+  </div>
+
+  <div class="help-text" data-i18n="help_tip">
+    Tip: Type digits directly. Use Arrow keys to move between boxes, Backspace to delete.
+  </div>
+</div>
+
+<!-- Intro / Language Selection Form -->
+<div id="introOverlay" class="intro-overlay">
+  <div class="intro-card">
+    <div class="intro-title-en">Long Division Puzzle</div>
+    <div class="intro-title-ml">ദീർഘ ഹരണ പസിൽ</div>
+    <p class="intro-desc">
+      Fill in all missing digits to complete the division.<br>
+      ഹരണം പൂർത്തിയാക്കാൻ വിട്ടുപോയ എല്ലാ അക്കങ്ങളും പൂരിപ്പിക്കുക.
+    </p>
+    <p class="intro-instr">
+      Type digits directly into the boxes. Use Arrow keys to move between boxes, Backspace to delete.<br>
+      ബോക്സുകളിൽ അക്കങ്ങൾ നേരിട്ട് നൽകുക. അമ്പടയാളങ്ങൾ ഉപയോഗിച്ച് ബോക്സുകൾക്കിടയിൽ നീങ്ങാം, ബാക്ക്സ്പേസ് ഉപയോഗിച്ച് മായ്ക്കാം.
+    </p>
+    <div class="lang-section-title">Choose Language / ഭാഷ തിരഞ്ഞെടുക്കുക</div>
+    <div class="lang-buttons">
+      <button class="lang-btn en" data-lang="en">English</button>
+      <button class="lang-btn ml" data-lang="ml">മലയാളം</button>
+    </div>
+  </div>
+</div>
+
+<!-- Logic Details Modal -->
+<div id="logicOverlay" class="intro-overlay hidden">
+  <div class="intro-card logic-card">
+    <div class="logic-header">
+      <div class="intro-title-en" style="font-size:1.35rem;" data-i18n="logic_details">Logic Details</div>
+      <button id="logicCloseBtn" data-i18n="close">Close</button>
+    </div>
+    <div id="logicContent" class="logic-content"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================
+  // 0. LOCALIZATION STRINGS
+  // =========================================================
+
+  const STRINGS = {
+    en: {
+      app_title: "Long Division Puzzle",
+      badge: "Cryptarithm",
+      mode_random_any: "Random Puzzle (Mixed Styles)",
+      mode_random_type1: "Random Image-1 Style (R = 0)",
+      mode_random_type2: "Random Image-2 Style (1-box step 2, R > 0)",
+      mode_random_3d1d: "Random 3-digit ÷ 1-digit (Any)",
+      mode_random_4d1d: "Random 4-digit ÷ 1-digit",
+      mode_img1_exact: "Exact Image 1 (952 ÷ 8 = 119)",
+      mode_img2_exact: "Exact Image 2 (895 ÷ 8 = 111 R 7)",
+      diff_easy: "Easy",
+      diff_medium: "Medium",
+      diff_hard: "Hard",
+      new_puzzle: "New Puzzle",
+      change_language: "Language",
+      time_label: "Time",
+      pause: "Pause",
+      resume: "Resume",
+      reset: "Reset",
+      entry_prefix: "Entry",
+      filled_prefix: "Filled",
+      hint_used: "Hints",
+      hint: "Hint",
+      hint_log_title: "Hint Log",
+      status_initial: "Fill in all missing digits to complete the division",
+      status_in_progress: "Puzzle in progress...",
+      status_wrong: "Not quite yet — check the red indicator boxes.",
+      status_solved_prefix: "🎉 Solved! Great job. Final time: ",
+      status_revealed: "Answer revealed in gold. Click \"Logic Details\" for step-by-step reasoning.",
+      status_cleared: "Cleared! Timer reset.",
+      status_timer_reset: "Timer reset. Type in a box to start again.",
+      status_hinted: "Hint revealed — see the Hint Log below.",
+      check_answer: "Check Answer",
+      show_answer: "Show Answer",
+      logic_details: "Logic Details",
+      close: "Close",
+      clear_entries: "Clear Entries",
+      help_tip: "Tip: Type digits directly. Use Arrow keys to move between boxes, Backspace to delete.",
+      entry_title_prefix: "Entry #"
+    },
+    ml: {
+      app_title: "ദീർഘ ഹരണ പസിൽ",
+      badge: "ഹരണ പസിൽ",
+      mode_random_any: "റാൻഡം പസിൽ (മിശ്രിത ശൈലികൾ)",
+      mode_random_type1: "ഇമേജ്-1 ശൈലി റാൻഡം (R = 0)",
+      mode_random_type2: "ഇമേജ്-2 ശൈലി റാൻഡം (1-ബോക്സ് ഘട്ടം 2, R > 0)",
+      mode_random_3d1d: "റാൻഡം 3-അക്കം ÷ 1-അക്കം (ഏതും)",
+      mode_random_4d1d: "റാൻഡം 4-അക്കം ÷ 1-അക്കം",
+      mode_img1_exact: "കൃത്യം ഇമേജ് 1 (952 ÷ 8 = 119)",
+      mode_img2_exact: "കൃത്യം ഇമേജ് 2 (895 ÷ 8 = 111 R 7)",
+      diff_easy: "എളുപ്പം",
+      diff_medium: "ഇടത്തരം",
+      diff_hard: "കഠിനം",
+      new_puzzle: "പുതിയ പസിൽ",
+      change_language: "ഭാഷ",
+      time_label: "സമയം",
+      pause: "നിർത്തുക",
+      resume: "തുടരുക",
+      reset: "റീസെറ്റ്",
+      entry_prefix: "എൻട്രി",
+      filled_prefix: "പൂരിപ്പിച്ചത്",
+      hint_used: "സൂചനകൾ",
+      hint: "സൂചന",
+      hint_log_title: "സൂചന ലോഗ്",
+      status_initial: "ഹരണം പൂർത്തിയാക്കാൻ വിട്ടുപോയ എല്ലാ അക്കങ്ങളും പൂരിപ്പിക്കുക",
+      status_in_progress: "പസിൽ തുടരുന്നു...",
+      status_wrong: "ഇതുവരെ ശരിയായില്ല — ചുവന്ന ഇൻഡിക്കേറ്റർ ബോക്സുകൾ പരിശോധിക്കുക.",
+      status_solved_prefix: "🎉 പരിഹരിച്ചു! മികച്ച ജോലി. അന്തിമ സമയം: ",
+      status_revealed: "ഉത്തരം സ്വർണ്ണനിറത്തിൽ കാണിച്ചിരിക്കുന്നു. ഘട്ടം ഘട്ടമായുള്ള യുക്തിക്ക് \"യുക്തി വിശദാംശങ്ങൾ\" ക്ലിക്ക് ചെയ്യുക.",
+      status_cleared: "മായ്ച്ചു! ടൈമർ റീസെറ്റ് ചെയ്തു.",
+      status_timer_reset: "ടൈമർ റീസെറ്റ് ചെയ്തു. വീണ്ടും തുടങ്ങാൻ ഒരു ബോക്സിൽ നൽകുക.",
+      status_hinted: "സൂചന കാണിച്ചു — താഴെയുള്ള സൂചന ലോഗ് കാണുക.",
+      check_answer: "ഉത്തരം പരിശോധിക്കുക",
+      show_answer: "ഉത്തരം കാണിക്കുക",
+      logic_details: "യുക്തി വിശദാംശങ്ങൾ",
+      close: "അടയ്ക്കുക",
+      clear_entries: "എൻട്രികൾ മായ്ക്കുക",
+      help_tip: "നുറുങ്ങ്: അക്കങ്ങൾ നേരിട്ട് നൽകുക. അമ്പടയാളങ്ങൾ ഉപയോഗിച്ച് ബോക്സുകൾക്കിടയിൽ നീങ്ങാം, ബാക്ക്സ്പേസ് ഉപയോഗിച്ച് മായ്ക്കുക.",
+      entry_title_prefix: "എൻട്രി #"
+    }
+  };
+
+  const LOGIC = {
+    en: {
+      modalTitle: "Logic Details",
+      close: "Close",
+      cluesHeading: "Given clues",
+      structureHeading: "Grid structure constraints",
+      deductionHeading: "Deduction chain",
+      entriesHeading: "Logic for each blank box",
+      noClues: "No fixed digits given.",
+      clue_remainder: "Final remainder = {v} (given)",
+      clue_partial_left: "Step {step} partial dividend left digit = {v} (given)",
+      genericClue: "{label} = {v} (given)",
+      cons_prod_1: "Step {step} product has 1 box → Divisor × q{step} is a 1-digit number.",
+      cons_prod_2: "Step {step} product has 2 boxes → Divisor × q{step} is a 2-digit number.",
+      cons_partial_2: "Step {step} partial dividend has 2 boxes → remainder after Step {prevStep} is nonzero.",
+      cons_partial_1: "Step {step} partial dividend has 1 box → remainder after Step {prevStep} is 0.",
+      lastStepIntro: "Last step: final remainder = {R}. Product has {prodLen} box(es) and partial has {partialLen} box(es). Candidate (Divisor, last quotient digit) pairs:",
+      candidateItem: "D={D}, q{step}={q}: {D}×{q}={prod} → partial {prod}+{R}={P}",
+      lastStepSurvive: "Checking earlier digit-count and remainder constraints leaves only: Divisor = {D}, last quotient digit = {q}.",
+      multipleSurvive: "Several candidate pairs survive the last-step check; the revealed solution uses Divisor = {D}, last quotient digit = {q}.",
+      noCandidates: "No last-step candidate found (check clues).",
+      step0: "Step 1: first partial dividend = first dividend digit = {p}. Divisor × q1 = {D}×{q1}={prod}; q1={q1}. Remainder = {p}−{prod}={rem}.",
+      stepN: "Step {step}: bring down dividend digit {a}. Previous remainder {prevRem} and {a} form partial {p}. Divisor × q{step} = {D}×{q}={prod}; q{step}={q}. Remainder = {p}−{prod}={rem}.",
+      stepSinglePartial: "Step {step}: previous remainder is 0, so bring down dividend digit {a} as partial {p}. Divisor × q{step} = {D}×{q}={prod}; q{step}={q}. Remainder = {p}−{prod}={rem}.",
+      finalRemLine: "Final remainder = {p} − {prod} = {rem}.",
+      multiSolutionNote: "Note: the clues allow multiple solutions ({count}+). The revealed digits form one valid solution.",
+      entryLabelPrefix: "Entry #{n}",
+      label_divisor: "Divisor",
+      label_quotient: "Quotient digit {i}",
+      label_dividend: "Dividend digit {i}",
+      label_partial_left: "Step {step} partial dividend (left digit)",
+      label_partial_right: "Step {step} partial dividend (right digit)",
+      label_partial_single: "Step {step} partial dividend",
+      label_product_left: "Step {step} product (left digit)",
+      label_product_right: "Step {step} product (right digit)",
+      label_product_single: "Step {step} product",
+      label_remainder: "Final remainder",
+      entryDivisor: "Divisor. It must multiply each quotient digit to give the product boxes and keep every remainder < Divisor. From the last step: {D} × {qLast} = {prodLast} and {prodLast} + {R} = {partialLast}. Earlier step constraints force Divisor = {D}.",
+      entryQuotientFirst: "First quotient digit. First partial {p} ÷ {D} gives q1={q}, since {D}×{q}={prod} ≤ {p} and remainder {p}−{prod}={rem} < {D}.",
+      entryQuotient: "Step {step} quotient digit. {p} ÷ {D} gives q{step}={q}, because {D}×{q}={prod} ≤ {p} and remainder {p}−{prod}={rem} < {D}.",
+      entryDividendFirst: "First dividend digit equals the first partial dividend = {a}.",
+      entryDividend: "Dividend digit {i} = {a}; it is brought down in Step {step} as the right digit of partial {p}.",
+      entryPartialLeft: "Left digit of Step {step} partial dividend. It is the remainder from Step {prevStep} = {prevRem}.",
+      entryPartialRight: "Right digit of Step {step} partial dividend. It is the brought-down dividend digit {a}.",
+      entryPartialSingle: "Step {step} partial dividend has 1 box because previous remainder is 0; it equals dividend digit {a} = {p}.",
+      entryProductSingle: "Step {step} product = Divisor × q{step} = {D} × {q} = {prod}.",
+      entryProductLeft: "Left (tens) digit of Step {step} product {D} × {q} = {prod}.",
+      entryProductRight: "Right (units) digit of Step {step} product {D} × {q} = {prod}.",
+      entryRemainder: "Final remainder = last partial {p} − last product {prod} = {R}; must be less than Divisor {D}."
+    },
+    ml: {
+      modalTitle: "യുക്തി വിശദാംശങ്ങൾ",
+      close: "അടയ്ക്കുക",
+      cluesHeading: "നൽകിയിരിക്കുന്ന സൂചനകൾ",
+      structureHeading: "ഗ്രിഡ് ഘടനാ നിയന്ത്രണങ്ങൾ",
+      deductionHeading: "അനുമാന ശൃംഖല",
+      entriesHeading: "ഓരോ ശൂന്യ ബോക്സിന്റെയും യുക്തി",
+      noClues: "സ്ഥിരമായ അക്കങ്ങൾ നൽകിയിട്ടില്ല.",
+      clue_remainder: "അവസാന ശിഷ്ടം = {v} (നൽകിയിരിക്കുന്നു)",
+      clue_partial_left: "ഘട്ടം {step} ഭാഗിക ഹാജ്യത്തിന്റെ ഇടത് അക്കം = {v} (നൽകിയിരിക്കുന്നു)",
+      genericClue: "{label} = {v} (നൽകിയിരിക്കുന്നു)",
+      cons_prod_1: "ഘട്ടം {step} ഗുണനഫലത്തിന് 1 ബോക്സ് → ഹാരകം × q{step} ഒരു 1-അക്ക സംഖ്യയാണ്.",
+      cons_prod_2: "ഘട്ടം {step} ഗുണനഫലത്തിന് 2 ബോക്സുകൾ → ഹാരകം × q{step} ഒരു 2-അക്ക സംഖ്യയാണ്.",
+      cons_partial_2: "ഘട്ടം {step} ഭാഗിക ഹാജ്യത്തിന് 2 ബോക്സുകൾ → ഘട്ടം {prevStep} ശേഷമുള്ള ശിഷ്ടം പൂജ്യമല്ല.",
+      cons_partial_1: "ഘട്ടം {step} ഭാഗിക ഹാജ്യത്തിന് 1 ബോക്സ് → ഘട്ടം {prevStep} ശേഷമുള്ള ശിഷ്ടം 0 ആണ്.",
+      lastStepIntro: "അവസാന ഘട്ടം: അവസാന ശിഷ്ടം = {R}. ഗുണനഫലത്തിന് {prodLen} ബോക്സ്(കൾ), ഭാഗിക ഹാജ്യത്തിന് {partialLen} ബോക്സ്(കൾ). (ഹാരകം, അവസാന ഹരണഫല അക്കം) സാധ്യതകൾ:",
+      candidateItem: "D={D}, q{step}={q}: {D}×{q}={prod} → ഭാഗികം {prod}+{R}={P}",
+      lastStepSurvive: "മുൻ ഘട്ടങ്ങളിലെ അക്കങ്ങളുടെ എണ്ണവും ശിഷ്ട നിയന്ത്രണങ്ങളും പരിശോധിച്ചാൽ അവശേഷിക്കുന്നത്: ഹാരകം = {D}, അവസാന ഹരണഫല അക്കം = {q}.",
+      multipleSurvive: "അവസാന ഘട്ട പരിശോധനയിൽ ഒന്നിലധികം സാധ്യതകൾ അവശേഷിക്കുന്നു; കാണിച്ചിരിക്കുന്ന പരിഹാരം ഹാരകം = {D}, അവസാന ഹരണഫല അക്കം = {q} ഉപയോഗിക്കുന്നു.",
+      noCandidates: "അവസാന ഘട്ടത്തിന് സാധ്യതകളൊന്നും കണ്ടെത്തിയില്ല (സൂചനകൾ പരിശോധിക്കുക).",
+      step0: "ഘട്ടം 1: ആദ്യ ഭാഗിക ഹാജ്യം = ആദ്യ ഹാജ്യ അക്കം = {p}. ഹാരകം × q1 = {D}×{q1}={prod}; q1={q1}. ശിഷ്ടം = {p}−{prod}={rem}.",
+      stepN: "ഘട്ടം {step}: ഹാജ്യ അക്കം {a} താഴേക്ക് കൊണ്ടുവരുന്നു. മുൻ ശിഷ്ടം {prevRem}, {a} എന്നിവ ചേർന്ന് ഭാഗികം {p}. ഹാരകം × q{step} = {D}×{q}={prod}; q{step}={q}. ശിഷ്ടം = {p}−{prod}={rem}.",
+      stepSinglePartial: "ഘട്ടം {step}: മുൻ ശിഷ്ടം 0 ആണ്, അതിനാൽ ഹാജ്യ അക്കം {a} മാത്രം ഭാഗികം {p} ആയി വരുന്നു. ഹാരകം × q{step} = {D}×{q}={prod}; q{step}={q}. ശിഷ്ടം = {p}−{prod}={rem}.",
+      finalRemLine: "അവസാന ശിഷ്ടം = {p} − {prod} = {rem}.",
+      multiSolutionNote: "കുറിപ്പ്: സൂചനകൾ ഒന്നിലധികം പരിഹാരങ്ങൾ അനുവദിക്കുന്നു ({count}+). കാണിച്ചിരിക്കുന്ന അക്കങ്ങൾ അതിൽ ഒരു സാധുവായ പരിഹാരമാണ്.",
+      entryLabelPrefix: "എൻട്രി #{n}",
+      label_divisor: "ഹാരകം",
+      label_quotient: "ഹരണഫല അക്കം {i}",
+      label_dividend: "ഹാജ്യ അക്കം {i}",
+      label_partial_left: "ഘട്ടം {step} ഭാഗിക ഹാജ്യം (ഇടത് അക്കം)",
+      label_partial_right: "ഘട്ടം {step} ഭാഗിക ഹാജ്യം (വലത് അക്കം)",
+      label_partial_single: "ഘട്ടം {step} ഭാഗിക ഹാജ്യം",
+      label_product_left: "ഘട്ടം {step} ഗുണനഫലം (ഇടത് അക്കം)",
+      label_product_right: "ഘട്ടം {step} ഗുണനഫലം (വലത് അക്കം)",
+      label_product_single: "ഘട്ടം {step} ഗുണനഫലം",
+      label_remainder: "അവസാന ശിഷ്ടം",
+      entryDivisor: "ഹാരകം. ഓരോ ഹരണഫല അക്കത്തോടും ഗുണിച്ച് ഗുണനഫല ബോക്സുകൾ ലഭിക്കണം, എല്ലാ ശിഷ്ടങ്ങളും ഹാരകത്തേക്കാൾ ചെറുതായിരിക്കണം. അവസാന ഘട്ടത്തിൽ {D} × {qLast} = {prodLast}, {prodLast} + {R} = {partialLast}. മുൻ ഘട്ട നിയന്ത്രണങ്ങൾ ഹാരകം = {D} എന്ന് നിർബന്ധിക്കുന്നു.",
+      entryQuotientFirst: "ആദ്യ ഹരണഫല അക്കം. ആദ്യ ഭാഗികം {p} ÷ {D} എന്നത് q1={q} നൽകുന്നു, കാരണം {D}×{q}={prod} ≤ {p}, ശിഷ്ടം {p}−{prod}={rem} < {D}.",
+      entryQuotient: "ഘട്ടം {step} ഹരണഫല അക്കം. {p} ÷ {D} എന്നത് q{step}={q} നൽകുന്നു, കാരണം {D}×{q}={prod} ≤ {p}, ശിഷ്ടം {p}−{prod}={rem} < {D}.",
+      entryDividendFirst: "ആദ്യ ഹാജ്യ അക്കം ആദ്യ ഭാഗിക ഹാജ്യത്തിന് തുല്യമാണ് = {a}.",
+      entryDividend: "ഹാജ്യ അക്കം {i} = {a}; ഘട്ടം {step} ഭാഗികം {p}-ന്റെ വലത് അക്കമായി ഇത് താഴേക്ക് വരുന്നു.",
+      entryPartialLeft: "ഘട്ടം {step} ഭാഗിക ഹാജ്യത്തിന്റെ ഇടത് അക്കം. ഇത് ഘട്ടം {prevStep} ശിഷ്ടം = {prevRem} ആണ്.",
+      entryPartialRight: "ഘട്ടം {step} ഭാഗിക ഹാജ്യത്തിന്റെ വലത് അക്കം. ഇത് താഴേക്ക് കൊണ്ടുവന്ന ഹാജ്യ അക്കം {a} ആണ്.",
+      entryPartialSingle: "ഘട്ടം {step} ഭാഗിക ഹാജ്യത്തിന് 1 ബോക്സ്, കാരണം മുൻ ശിഷ്ടം 0 ആണ്; ഇത് ഹാജ്യ അക്കം {a} = {p}.",
+      entryProductSingle: "ഘട്ടം {step} ഗുണനഫലം = ഹാരകം × q{step} = {D} × {q} = {prod}.",
+      entryProductLeft: "ഘട്ടം {step} ഗുണനഫലത്തിന്റെ ഇടത് (പത്തുകൾ) അക്കം: {D} × {q} = {prod}.",
+      entryProductRight: "ഘട്ടം {step} ഗുണനഫലത്തിന്റെ വലത് (ഒന്നുകൾ) അക്കം: {D} × {q} = {prod}.",
+      entryRemainder: "അവസാന ശിഷ്ടം = അവസാന ഭാഗികം {p} − അവസാന ഗുണനഫലം {prod} = {R}; ഇത് ഹാരകം {D}-നേക്കാൾ ചെറുതായിരിക്കണം."
+    }
+  };
+
+  let currentLang = 'en';
+
+  function t(key) {
+    return (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.en[key] || key;
+  }
+
+  function LT(key) {
+    return (LOGIC[currentLang] && LOGIC[currentLang][key]) || LOGIC.en[key] || key;
+  }
+
+  function fmt(str, params) {
+    return String(str).replace(/\{(\w+)\}/g, (_, k) =>
+      params && params[k] !== undefined ? params[k] : `{${k}}`
+    );
+  }
+
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  // =========================================================
+  // 1. PUZZLE GENERATION & STRUCTURE ANALYSIS
+  // =========================================================
+
+  function analyzeDivision(dividend, divisor) {
+    const dividendStr = String(dividend);
+    const N = dividendStr.length;
+    const quotient = Math.floor(dividend / divisor);
+    const remainder = dividend % divisor;
+    const quotientStr = String(quotient);
+
+    if (quotientStr.length !== N) return null;
+
+    const qDigits = quotientStr.split('').map(Number);
+    const aDigits = dividendStr.split('').map(Number);
+
+    const steps = [];
+    let rem = 0;
+
+    for (let i = 0; i < N; i++) {
+      const broughtDown = aDigits[i];
+      const partialVal = rem === 0 ? broughtDown : rem * 10 + broughtDown;
+      const partialDigits = (i === 0 || rem === 0)
+        ? [broughtDown]
+        : [rem, broughtDown];
+
+      const qDigit = qDigits[i];
+      const prodVal = divisor * qDigit;
+      const prodDigits = String(prodVal).split('').map(Number);
+      const nextRem = partialVal - prodVal;
+
+      if (nextRem < 0 || nextRem >= divisor) return null;
+
+      steps.push({
+        stepIndex: i,
+        colEnd: i + 1,
+        partialDigits,
+        prodDigits,
+        nextRem
+      });
+
+      rem = nextRem;
+    }
+
+    return {
+      dividend,
+      divisor,
+      quotient,
+      remainder,
+      N,
+      aDigits,
+      qDigits,
+      steps
+    };
+  }
+
+  function buildPools() {
+    const img1Exact = analyzeDivision(952, 8);
+    const img2Exact = analyzeDivision(895, 8);
+
+    const type1Pool = [];
+    const type2Pool = [];
+    const rand3d1dPool = [];
+    const rand4d1dPool = [];
+
+    for (let d = 2; d <= 9; d++) {
+      for (let n = 100; n <= 999; n++) {
+        const info = analyzeDivision(n, d);
+        if (!info) continue;
+        if (info.qDigits.some(q => q === 0)) continue;
+
+        const s1 = info.steps[0];
+        const s2 = info.steps[1];
+        const s3 = info.steps[2];
+
+        rand3d1dPool.push(info);
+
+        if (
+          s1.prodDigits.length === 1 &&
+          s2.partialDigits.length === 2 &&
+          s2.prodDigits.length === 1 &&
+          s3.partialDigits.length === 2 &&
+          s3.prodDigits.length === 2 &&
+          info.remainder === 0
+        ) {
+          type1Pool.push(info);
+        }
+
+        if (
+          s1.prodDigits.length === 1 &&
+          s2.partialDigits.length === 1 &&
+          s2.prodDigits.length === 1 &&
+          s3.partialDigits.length === 2 &&
+          s3.prodDigits.length === 1 &&
+          info.remainder > 0
+        ) {
+          type2Pool.push(info);
+        }
+      }
+    }
+
+    for (let d = 2; d <= 9; d++) {
+      for (let n = 1000; n <= 9999; n += 7) {
+        const info = analyzeDivision(n, d);
+        if (!info) continue;
+        if (info.qDigits.some(q => q === 0)) continue;
+        rand4d1dPool.push(info);
+      }
+    }
+
+    return {
+      img1Exact,
+      img2Exact,
+      type1Pool,
+      type2Pool,
+      rand3d1dPool,
+      rand4d1dPool
+    };
+  }
+
+  const POOLS = buildPools();
+
+  // =========================================================
+  // 2. GENERALIZED CONSTRAINT SOLVER (supports clues on any cell)
+  // =========================================================
+
+  function digitAtOffset(num, offset) {
+    return Math.floor(num / Math.pow(10, offset)) % 10;
+  }
+
+  function cellKey(meta) {
+    switch (meta.type) {
+      case 'divisor': return 'D';
+      case 'quotient': return `Q${meta.digitIndex}`;
+      case 'dividend': return `A${meta.digitIndex}`;
+      case 'partial': return `P${meta.stepIndex}-${meta.offsetFromRight}`;
+      case 'product': return `M${meta.stepIndex}-${meta.offsetFromRight}`;
+      case 'remainder': return 'R';
+      default: return 'X';
+    }
+  }
+
+  function buildClueIndex(clueList) {
+    const divisor = [];
+    const dividend = new Map();
+    const quotient = new Map();
+    const partial = new Map();
+    const product = new Map();
+    let remainder = null;
+
+    for (const c of clueList) {
+      const m = c.meta;
+      const v = Number(c.value);
+      if (m.type === 'divisor') divisor.push(v);
+      else if (m.type === 'quotient') quotient.set(m.digitIndex, v);
+      else if (m.type === 'dividend') dividend.set(m.digitIndex, v);
+      else if (m.type === 'partial') {
+        if (!partial.has(m.stepIndex)) partial.set(m.stepIndex, []);
+        partial.get(m.stepIndex).push({ offset: m.offsetFromRight, value: v });
+      } else if (m.type === 'product') {
+        if (!product.has(m.stepIndex)) product.set(m.stepIndex, []);
+        product.get(m.stepIndex).push({ offset: m.offsetFromRight, value: v });
+      } else if (m.type === 'remainder') {
+        remainder = v;
+      }
+    }
+    return { divisor, dividend, quotient, partial, product, remainder };
+  }
+
+  function countSolutions(info, clueList, opts = {}) {
+    const cap = opts.cap || 2;
+    const fixedD = opts.fixedD || null;
+    const fixedLastQ = opts.fixedLastQ || null;
+    const idx = buildClueIndex(clueList);
+    const steps = info.steps;
+    const N = info.N;
+    let count = 0;
+
+    function dfs(s, prevRem, D) {
+      if (count >= cap) return;
+      if (s === N) { count++; return; }
+
+      const step = steps[s];
+      const partialLen = step.partialDigits.length;
+      const prodLen = step.prodDigits.length;
+
+      const aStart = s === 0 ? 1 : 0;
+      for (let a = aStart; a <= 9; a++) {
+        if (count >= cap) return;
+        if (idx.dividend.has(s) && idx.dividend.get(s) !== a) continue;
+
+        let p, expLen;
+        if (s === 0) { p = a; expLen = 1; }
+        else {
+          p = prevRem > 0 ? prevRem * 10 + a : a;
+          expLen = prevRem > 0 ? 2 : 1;
+        }
+        if (expLen !== partialLen) continue;
+
+        const pClues = idx.partial.get(s);
+        if (pClues) {
+          let ok = true;
+          for (const c of pClues) {
+            if (c.offset >= partialLen || digitAtOffset(p, c.offset) !== c.value) { ok = false; break; }
+          }
+          if (!ok) continue;
+        }
+
+        for (let q = 1; q <= 9; q++) {
+          if (count >= cap) return;
+          if (fixedLastQ && s === N - 1 && q !== fixedLastQ) continue;
+          if (idx.quotient.has(s) && idx.quotient.get(s) !== q) continue;
+
+          const prod = D * q;
+          if (String(prod).length !== prodLen) continue;
+
+          const mClues = idx.product.get(s);
+          if (mClues) {
+            let ok = true;
+            for (const c of mClues) {
+              if (c.offset >= prodLen || digitAtOffset(prod, c.offset) !== c.value) { ok = false; break; }
+            }
+            if (!ok) continue;
+          }
+
+          const rem = p - prod;
+          if (rem < 0 || rem >= D) continue;
+
+          if (s === N - 1) {
+            if (idx.remainder !== null && rem !== idx.remainder) continue;
+          } else {
+            const nextLen = steps[s + 1].partialDigits.length;
+            const expectedNext = rem > 0 ? 2 : 1;
+            if (nextLen !== expectedNext) continue;
+          }
+          dfs(s + 1, rem, D);
+        }
+      }
+    }
+
+    for (let D = 2; D <= 9; D++) {
+      if (count >= cap) break;
+      if (fixedD && D !== fixedD) continue;
+      if (idx.divisor.length && !idx.divisor.includes(D)) continue;
+      dfs(0, 0, D);
+    }
+    return count;
+  }
+
+  // =========================================================
+  // 3. CLUE SELECTION & UNIQUENESS ENFORCEMENT
+  // =========================================================
+
+  function getAllCellsWithValues(info) {
+    const cells = [];
+    cells.push({ meta: { type: 'divisor' }, value: info.divisor });
+    for (let i = 0; i < info.N; i++) {
+      cells.push({ meta: { type: 'quotient', digitIndex: i }, value: info.qDigits[i] });
+    }
+    for (let i = 0; i < info.N; i++) {
+      cells.push({ meta: { type: 'dividend', digitIndex: i }, value: info.aDigits[i] });
+    }
+    info.steps.forEach((step, s) => {
+      if (s > 0) {
+        step.partialDigits.forEach((d, pIdx) => {
+          const offset = step.partialDigits.length - 1 - pIdx;
+          cells.push({
+            meta: { type: 'partial', stepIndex: s, digitIndex: pIdx, offsetFromRight: offset },
+            value: d
+          });
+        });
+      }
+      step.prodDigits.forEach((d, pIdx) => {
+        const offset = step.prodDigits.length - 1 - pIdx;
+        cells.push({
+          meta: { type: 'product', stepIndex: s, digitIndex: pIdx, offsetFromRight: offset },
+          value: d
+        });
+      });
+    });
+    cells.push({ meta: { type: 'remainder' }, value: info.remainder });
+    return cells;
+  }
+
+  function getBaseStyleClues(info, mode) {
+    const clues = [];
+    if (mode === 'img1_exact') {
+      clues.push({
+        meta: { type: 'partial', stepIndex: 2, digitIndex: 0, offsetFromRight: 1 },
+        value: info.steps[2].partialDigits[0]
+      });
+      clues.push({ meta: { type: 'remainder' }, value: 0 });
+    } else if (mode === 'img2_exact') {
+      clues.push({ meta: { type: 'remainder' }, value: 7 });
+    } else if (mode === 'random_type1') {
+      clues.push({
+        meta: { type: 'partial', stepIndex: 2, digitIndex: 0, offsetFromRight: 1 },
+        value: info.steps[2].partialDigits[0]
+      });
+      clues.push({ meta: { type: 'remainder' }, value: 0 });
+    } else if (mode === 'random_type2') {
+      clues.push({ meta: { type: 'remainder' }, value: info.remainder });
+    } else if (mode === 'random_4d1d') {
+      clues.push({ meta: { type: 'remainder' }, value: info.remainder });
+    } else {
+      clues.push({ meta: { type: 'remainder' }, value: info.remainder });
+      if (info.N === 3 && info.steps[2] &&
+          info.steps[2].partialDigits.length === 2 &&
+          info.remainder === 0) {
+        clues.push({
+          meta: { type: 'partial', stepIndex: 2, digitIndex: 0, offsetFromRight: 1 },
+          value: info.steps[2].partialDigits[0]
+        });
+      }
+    }
+    return clues;
+  }
+
+  const DIFFICULTY_SETTINGS = {
+    easy:   { minDensity: 0.45, maxExtra: 30 },
+    medium: { minDensity: 0.18, maxExtra: 6 },
+    hard:   { minDensity: 0.00, maxExtra: 2 }
+  };
+
+  function difficultyPriority(cells, difficulty) {
+    const score = (cell) => {
+      const m = cell.meta;
+      if (difficulty === 'easy') {
+        if (m.type === 'divisor') return 1;
+        if (m.type === 'quotient') return 10 + m.digitIndex;
+        if (m.type === 'dividend') return 20 + m.digitIndex;
+        if (m.type === 'remainder') return 30;
+        if (m.type === 'partial') return 40 + m.stepIndex * 10 + (m.offsetFromRight === 1 ? 0 : 1);
+        if (m.type === 'product') return 50 + m.stepIndex * 10;
+        return 99;
+      }
+      // medium / hard
+      if (m.type === 'remainder') return 1;
+      if (m.type === 'partial') return 10 + m.stepIndex * 10 + (m.offsetFromRight === 1 ? 0 : 1);
+      if (m.type === 'dividend') return 30 + m.digitIndex;
+      if (m.type === 'quotient') return 40 + m.digitIndex;
+      if (m.type === 'product') return 50 + m.stepIndex * 10 + (m.offsetFromRight || 0);
+      if (m.type === 'divisor') return 90;
+      return 99;
+    };
+    return [...cells].sort((a, b) => score(a) - score(b));
+  }
+
+  function buildUniqueClues(info, baseClues, difficulty) {
+    const settings = DIFFICULTY_SETTINGS[difficulty] || DIFFICULTY_SETTINGS.medium;
+    const allCells = getAllCellsWithValues(info);
+    const total = allCells.length;
+    const minClues = Math.ceil(total * settings.minDensity);
+
+    const keyToCell = new Map();
+    allCells.forEach(c => keyToCell.set(cellKey(c.meta), c));
+
+    const givenMap = new Map();
+    for (const c of baseClues) {
+      givenMap.set(cellKey(c.meta), c.value);
+    }
+
+    const clueListFromMap = (map) => {
+      const list = [];
+      for (const [k, v] of map.entries()) {
+        const cell = keyToCell.get(k);
+        if (cell) list.push({ meta: cell.meta, value: v });
+      }
+      return list;
+    };
+
+    let clueList = clueListFromMap(givenMap);
+    let count = countSolutions(info, clueList, { cap: 2 });
+
+    if (count === 1 && givenMap.size >= minClues) {
+      return clueList;
+    }
+
+    const order = difficultyPriority(allCells, difficulty);
+    let extra = 0;
+
+    for (const cell of order) {
+      if (count === 1 && givenMap.size >= minClues) break;
+      if (extra >= settings.maxExtra) break;
+
+      const k = cellKey(cell.meta);
+      if (givenMap.has(k)) continue;
+
+      givenMap.set(k, cell.value);
+      extra++;
+      clueList = clueListFromMap(givenMap);
+      count = countSolutions(info, clueList, { cap: 2 });
+    }
+
+    if (count !== 1) return null;
+    if (givenMap.size < minClues) return null;
+    return clueList;
+  }
+
+  // =========================================================
+  // 4. STATE & DOM ELEMENTS
+  // =========================================================
+
+  const divisionGrid = document.getElementById('divisionGrid');
+  const indicatorStrip = document.getElementById('indicatorStrip');
+  const entryIndicator = document.getElementById('entryIndicator');
+  const progressSummary = document.getElementById('progressSummary');
+  const statusBanner = document.getElementById('statusBanner');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetTimerBtn = document.getElementById('resetTimerBtn');
+  const modeSelect = document.getElementById('modeSelect');
+  const difficultySelect = document.getElementById('difficultySelect');
+  const newPuzzleBtn = document.getElementById('newPuzzleBtn');
+  const changeLangBtn = document.getElementById('changeLangBtn');
+  const hintBtn = document.getElementById('hintBtn');
+  const checkBtn = document.getElementById('checkBtn');
+  const showAnswerBtn = document.getElementById('showAnswerBtn');
+  const logicBtn = document.getElementById('logicBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const introOverlay = document.getElementById('introOverlay');
+  const logicOverlay = document.getElementById('logicOverlay');
+  const logicContent = document.getElementById('logicContent');
+  const logicCloseBtn = document.getElementById('logicCloseBtn');
+  const hintLogPanel = document.getElementById('hintLogPanel');
+  const hintLogTitle = document.getElementById('hintLogTitle');
+  const hintLogList = document.getElementById('hintLogList');
+
+  let currentPuzzle = null;
+  let entries = [];
+  let activeEntryIdx = -1;
+  let revealed = false;
+  let solved = false;
+  let lastPuzzleKey = '';
+
+  let hintCount = 0;
+  let hintLogItems = [];
+
+  // Timer state
+  let timerStartTime = 0;
+  let timerElapsed = 0;
+  let timerRunning = false;
+  let timerInterval = null;
+
+  // =========================================================
+  // 5. TIMER CONTROLS
+  // =========================================================
+
+  function formatTime(ms) {
+    const totalTenths = Math.floor(ms / 100);
+    const tenths = totalTenths % 10;
+    const totalSecs = Math.floor(totalTenths / 10);
+    const secs = totalSecs % 60;
+    const mins = Math.floor(totalSecs / 60);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+  }
+
+  function updateTimerDisplay() {
+    const nowElapsed = timerRunning ? timerElapsed + (performance.now() - timerStartTime) : timerElapsed;
+    timerDisplay.textContent = formatTime(nowElapsed);
+  }
+
+  function updatePauseButtonLabel() {
+    pauseBtn.textContent = (timerRunning || timerElapsed === 0) ? t('pause') : t('resume');
+  }
+
+  function startTimer() {
+    if (timerRunning || solved || revealed) return;
+    timerRunning = true;
+    timerStartTime = performance.now();
+    updatePauseButtonLabel();
+    if (!timerInterval) timerInterval = setInterval(updateTimerDisplay, 50);
+  }
+
+  function pauseTimer() {
+    if (!timerRunning) return;
+    timerElapsed += performance.now() - timerStartTime;
+    timerRunning = false;
+    updatePauseButtonLabel();
+    updateTimerDisplay();
+  }
+
+  function resetTimer() {
+    timerRunning = false;
+    timerElapsed = 0;
+    timerStartTime = 0;
+    updatePauseButtonLabel();
+    updateTimerDisplay();
+  }
+
+  pauseBtn.addEventListener('click', () => {
+    if (solved || revealed) return;
+    if (timerRunning) pauseTimer();
+    else startTimer();
+  });
+
+  resetTimerBtn.addEventListener('click', () => {
+    resetTimer();
+    if (!solved && !revealed) {
+      statusBanner.textContent = t('status_timer_reset');
+      statusBanner.className = 'status-banner';
+    }
+  });
+
+  // =========================================================
+  // 6. RANDOM PUZZLE CONFIG SELECTION
+  // =========================================================
+
+  function pickRandom(arr, avoidKey = '') {
+    if (!arr || arr.length === 0) return null;
+    if (arr.length === 1) return arr[0];
+    let candidate = arr[Math.floor(Math.random() * arr.length)];
+    let guard = 0;
+    while (`${candidate.dividend}/${candidate.divisor}` === avoidKey && guard < 20) {
+      candidate = arr[Math.floor(Math.random() * arr.length)];
+      guard++;
+    }
+    return candidate;
+  }
+
+  function pickRandomInfoForMode(mode) {
+    if (mode === 'random_type1') return pickRandom(POOLS.type1Pool, lastPuzzleKey);
+    if (mode === 'random_type2') return pickRandom(POOLS.type2Pool, lastPuzzleKey);
+    if (mode === 'random_4d1d') return pickRandom(POOLS.rand4d1dPool, lastPuzzleKey);
+    if (mode === 'random_3d1d') return pickRandom(POOLS.rand3d1dPool, lastPuzzleKey);
+
+    const roll = Math.random();
+    if (roll < 0.4 && POOLS.type1Pool.length) return pickRandom(POOLS.type1Pool, lastPuzzleKey);
+    if (roll < 0.75 && POOLS.type2Pool.length) return pickRandom(POOLS.type2Pool, lastPuzzleKey);
+    return pickRandom(POOLS.rand3d1dPool, lastPuzzleKey);
+  }
+
+  function generatePuzzleConfig(mode, difficulty, isNewButtonClick = false) {
+    if (isNewButtonClick) {
+      if (mode === 'img1_exact') { mode = 'random_type1'; modeSelect.value = 'random_type1'; }
+      else if (mode === 'img2_exact') { mode = 'random_type2'; modeSelect.value = 'random_type2'; }
+    }
+
+    if (mode === 'img1_exact') {
+      const info = POOLS.img1Exact;
+      return { mode, difficulty, info, clueList: getBaseStyleClues(info, mode) };
+    }
+    if (mode === 'img2_exact') {
+      const info = POOLS.img2Exact;
+      return { mode, difficulty, info, clueList: getBaseStyleClues(info, mode) };
+    }
+
+    const tryLoop = (diff) => {
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const info = pickRandomInfoForMode(mode);
+        if (!info) continue;
+        const key = `${info.dividend}/${info.divisor}`;
+        if (key === lastPuzzleKey && attempt < 55) continue;
+
+        const baseClues = getBaseStyleClues(info, mode);
+        const clues = buildUniqueClues(info, baseClues, diff);
+        if (clues) return { mode, difficulty: diff, info, clueList: clues };
+      }
+      return null;
+    };
+
+    let result = tryLoop(difficulty);
+    if (!result && difficulty === 'hard') result = tryLoop('medium');
+    if (!result) result = tryLoop('easy');
+    if (!result) {
+      const info = POOLS.img1Exact;
+      return { mode: 'img1_exact', difficulty, info, clueList: getBaseStyleClues(info, 'img1_exact') };
+    }
+    return result;
+  }
+
+  // =========================================================
+  // 7. RENDERING THE LONG DIVISION GRID
+  // =========================================================
+
+  function createBoxElement({ value, isGiven, correctDigit, row, colStart, colSpan = 1, cellMeta }) {
+    const wrap = document.createElement('div');
+    wrap.className = 'box-wrap';
+    wrap.style.gridRow = row;
+    wrap.style.gridColumn = `${colStart} / span ${colSpan}`;
+
+    if (isGiven) {
+      const givenDiv = document.createElement('div');
+      givenDiv.className = 'box-given';
+      givenDiv.textContent = value;
+      wrap.appendChild(givenDiv);
+
+      if (currentPuzzle && currentPuzzle.givenCells) {
+        currentPuzzle.givenCells.push({ meta: cellMeta, value: String(value) });
+      }
+      return wrap;
+    }
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.maxLength = 1;
+    input.className = 'box-input';
+    input.autocomplete = 'off';
+
+    const ind = document.createElement('span');
+    ind.className = 'box-indicator';
+
+    const entryObj = {
+      wrap,
+      input,
+      ind,
+      correctDigit: String(correctDigit),
+      meta: cellMeta,
+      index: entries.length
+    };
+
+    input.addEventListener('focus', () => setActiveEntry(entryObj.index));
+
+    input.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    });
+
+    input.addEventListener('input', () => {
+      if (input.disabled) return;
+      let val = input.value.replace(/[^0-9]/g, '');
+      if (val.length > 1) val = val.slice(-1);
+      input.value = val;
+
+      if (!solved && !revealed) startTimer();
+
+      clearBoxCheckState(entryObj);
+      updateEntryIndicators();
+
+      if (val !== '') moveToNextEntry(entryObj.index);
+
+      if (!revealed && !solved) {
+        statusBanner.textContent = t('status_in_progress');
+        statusBanner.className = 'status-banner';
+        checkIfAllFilled();
+      }
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && input.value === '') moveToPrevEntry(entryObj.index);
+      else if (e.key === 'ArrowRight') { e.preventDefault(); moveToNextEntry(entryObj.index); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); moveToPrevEntry(entryObj.index); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); jumpVertical(entryObj.index, 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); jumpVertical(entryObj.index, -1); }
+      else if (e.key === 'Enter') { e.preventDefault(); checkAnswers(); }
+    });
+
+    wrap.appendChild(input);
+    wrap.appendChild(ind);
+    entries.push(entryObj);
+    return wrap;
+  }
+
+  function renderPuzzle(config) {
+    const info = config.info;
+    lastPuzzleKey = `${info.dividend}/${info.divisor}`;
+    currentPuzzle = { info, config, clueList: config.clueList || [], givenCells: [] };
+    entries = [];
+    activeEntryIdx = -1;
+    revealed = false;
+    solved = false;
+    hintCount = 0;
+    hintLogItems = [];
+
+    const clueMap = new Map();
+    (config.clueList || []).forEach(c => {
+      clueMap.set(cellKey(c.meta), String(c.value));
+    });
+    const giveClue = (meta) => {
+      const k = cellKey(meta);
+      return clueMap.has(k) ? clueMap.get(k) : null;
+    };
+
+    logicBtn.style.display = 'none';
+    logicOverlay.classList.add('hidden');
+    hintBtn.disabled = false;
+    renderHintLog();
+
+    resetTimer();
+    divisionGrid.innerHTML = '';
+    indicatorStrip.innerHTML = '';
+    statusBanner.textContent = t('status_initial');
+    statusBanner.className = 'status-banner';
+
+    const N = info.N;
+    divisionGrid.style.setProperty('--div-len', N);
+    const divStartCol = 3;
+
+    let currentRow = 1;
+
+    // ROW 1: Quotient boxes
+    for (let i = 0; i < N; i++) {
+      const col = divStartCol + i;
+      const cellMeta = { type: 'quotient', digitIndex: i };
+      const givenVal = giveClue(cellMeta);
+      const el = createBoxElement({
+        value: givenVal,
+        isGiven: givenVal !== null,
+        correctDigit: info.qDigits[i],
+        row: currentRow,
+        colStart: col,
+        cellMeta
+      });
+      divisionGrid.appendChild(el);
+    }
+    currentRow++;
+
+    // ROW 2: Top bracket bar
+    const topBar = document.createElement('div');
+    topBar.className = 'quotient-bar';
+    topBar.style.gridRow = currentRow;
+    topBar.style.gridColumn = `2 / span ${N + 1}`;
+    divisionGrid.appendChild(topBar);
+
+    // ROW 3: Divisor + Bracket Symbol + Dividend boxes
+    currentRow++;
+
+    const divisorMeta = { type: 'divisor' };
+    const divisorGiven = giveClue(divisorMeta);
+    const divisorEl = createBoxElement({
+      value: divisorGiven,
+      isGiven: divisorGiven !== null,
+      correctDigit: info.divisor,
+      row: currentRow,
+      colStart: 1,
+      cellMeta: divisorMeta
+    });
+    divisionGrid.appendChild(divisorEl);
+
+    const bracketEl = document.createElement('div');
+    bracketEl.className = 'bracket-symbol';
+    bracketEl.textContent = ')';
+    bracketEl.style.gridRow = currentRow;
+    bracketEl.style.gridColumn = 2;
+    divisionGrid.appendChild(bracketEl);
+
+    for (let i = 0; i < N; i++) {
+      const col = divStartCol + i;
+      const cellMeta = { type: 'dividend', digitIndex: i };
+      const givenVal = giveClue(cellMeta);
+      const el = createBoxElement({
+        value: givenVal,
+        isGiven: givenVal !== null,
+        correctDigit: info.aDigits[i],
+        row: currentRow,
+        colStart: col,
+        cellMeta
+      });
+      divisionGrid.appendChild(el);
+    }
+    currentRow++;
+
+    // STEPS
+    info.steps.forEach((step, sIdx) => {
+      const endCol = divStartCol + step.colEnd - 1;
+
+      // 1. Partial dividend row
+      if (sIdx > 0) {
+        const partDigits = step.partialDigits;
+        const startCol = endCol - partDigits.length + 1;
+        partDigits.forEach((dig, pIdx) => {
+          const col = startCol + pIdx;
+          const offsetFromRight = partDigits.length - 1 - pIdx;
+          const cellMeta = {
+            type: 'partial',
+            stepIndex: sIdx,
+            digitIndex: pIdx,
+            offsetFromRight
+          };
+          const givenVal = giveClue(cellMeta);
+          const el = createBoxElement({
+            value: givenVal,
+            isGiven: givenVal !== null,
+            correctDigit: dig,
+            row: currentRow,
+            colStart: col,
+            cellMeta
+          });
+          divisionGrid.appendChild(el);
+        });
+        currentRow++;
+      }
+
+      // 2. Product row
+      const prodDigits = step.prodDigits;
+      const prodStartCol = endCol - prodDigits.length + 1;
+      prodDigits.forEach((dig, pIdx) => {
+        const col = prodStartCol + pIdx;
+        const offsetFromRight = prodDigits.length - 1 - pIdx;
+        const cellMeta = {
+          type: 'product',
+          stepIndex: sIdx,
+          digitIndex: pIdx,
+          offsetFromRight
+        };
+        const givenVal = giveClue(cellMeta);
+        const el = createBoxElement({
+          value: givenVal,
+          isGiven: givenVal !== null,
+          correctDigit: dig,
+          row: currentRow,
+          colStart: col,
+          cellMeta
+        });
+        divisionGrid.appendChild(el);
+      });
+      currentRow++;
+
+      // 3. Subtraction line
+      const leftmostCol = (sIdx === 0)
+        ? divStartCol
+        : endCol - Math.max(step.partialDigits.length, step.prodDigits.length) + 1;
+
+      const lineEl = document.createElement('div');
+      lineEl.className = 'div-line';
+      lineEl.style.gridRow = currentRow;
+      lineEl.style.gridColumn = `${Math.max(3, leftmostCol)} / span ${endCol - Math.max(3, leftmostCol) + 1}`;
+      divisionGrid.appendChild(lineEl);
+      currentRow++;
+    });
+
+    // FINAL REMAINDER ROW
+    const remMeta = { type: 'remainder' };
+    const remGiven = giveClue(remMeta);
+    const remEl = createBoxElement({
+      value: remGiven,
+      isGiven: remGiven !== null,
+      correctDigit: info.remainder,
+      row: currentRow,
+      colStart: divStartCol + N - 1,
+      cellMeta: remMeta
+    });
+    divisionGrid.appendChild(remEl);
+
+    // Build entry indicator pills
+    entries.forEach((entry, idx) => {
+      const dot = document.createElement('div');
+      dot.className = 'ind-dot';
+      dot.textContent = idx + 1;
+      dot.title = `${t('entry_title_prefix')}${idx + 1}`;
+      dot.addEventListener('click', () => entry.input.focus());
+      indicatorStrip.appendChild(dot);
+    });
+
+    updateEntryIndicators();
+
+    if (entries.length > 0) {
+      setTimeout(() => {
+        if (entries[0] && !entries[0].input.disabled) entries[0].input.focus();
+      }, 50);
+    }
+  }
+
+  // =========================================================
+  // 8. NAVIGATION & INDICATOR UPDATES
+  // =========================================================
+
+  function setActiveEntry(idx) {
+    activeEntryIdx = idx;
+    entries.forEach((e, i) => e.wrap.classList.toggle('is-active', i === idx));
+    if (idx >= 0 && idx < entries.length) {
+      entryIndicator.textContent = `${t('entry_prefix')} #${idx + 1} / ${entries.length}`;
+    } else {
+      entryIndicator.textContent = `${t('entry_prefix')} #- / ${entries.length}`;
+    }
+    updateEntryIndicators();
+  }
+
+  function moveToNextEntry(fromIdx) {
+    for (let i = fromIdx + 1; i < entries.length; i++) {
+      if (!entries[i].input.disabled) {
+        entries[i].input.focus();
+        entries[i].input.select();
+        return;
+      }
+    }
+  }
+
+  function moveToPrevEntry(fromIdx) {
+    for (let i = fromIdx - 1; i >= 0; i--) {
+      if (!entries[i].input.disabled) {
+        entries[i].input.focus();
+        entries[i].input.select();
+        return;
+      }
+    }
+  }
+
+  function jumpVertical(fromIdx, dir) {
+    const fromWrap = entries[fromIdx].wrap;
+    const r = fromWrap.getBoundingClientRect();
+    const centerX = r.left + r.width / 2;
+    const centerY = r.top + r.height / 2;
+
+    let best = null;
+    let bestDist = Infinity;
+
+    entries.forEach((e, idx) => {
+      if (idx === fromIdx || e.input.disabled) return;
+      const er = e.wrap.getBoundingClientRect();
+      const ey = er.top + er.height / 2;
+      const dy = ey - centerY;
+      if (dir > 0 && dy <= 18) return;
+      if (dir < 0 && dy >= -18) return;
+      const ex = er.left + er.width / 2;
+      const dx = Math.abs(ex - centerX);
+      const dist = Math.abs(dy) * 1.5 + dx;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = idx;
+      }
+    });
+
+    if (best !== null) {
+      entries[best].input.focus();
+      entries[best].input.select();
+    }
+  }
+
+  function clearBoxCheckState(entry) {
+    entry.input.classList.remove('correct', 'wrong');
+    entry.wrap.classList.remove('is-correct', 'is-wrong');
+  }
+
+  function updateEntryIndicators() {
+    let filledCount = 0;
+    entries.forEach((entry, idx) => {
+      const val = entry.input.value;
+      const isFilled = val !== '';
+      if (isFilled) filledCount++;
+
+      entry.wrap.classList.toggle('is-filled', isFilled);
+
+      const dot = indicatorStrip.children[idx];
+      if (!dot) return;
+
+      dot.title = `${t('entry_title_prefix')}${idx + 1}`;
+      dot.className = 'ind-dot';
+      if (entry.input.classList.contains('hinted')) dot.classList.add('hinted');
+      else if (entry.input.classList.contains('correct')) dot.classList.add('correct');
+      else if (entry.input.classList.contains('wrong')) dot.classList.add('wrong');
+      else if (entry.input.classList.contains('revealed')) dot.classList.add('revealed');
+      else if (isFilled) dot.classList.add('filled');
+
+      if (idx === activeEntryIdx) dot.classList.add('active');
+    });
+
+    progressSummary.textContent =
+      `${t('filled_prefix')}: ${filledCount} / ${entries.length} · ${t('hint_used')}: ${hintCount}`;
+  }
+
+  // =========================================================
+  // 9. HINT SYSTEM
+  // =========================================================
+
+  function hintPriority(meta) {
+    if (meta.type === 'dividend' && meta.digitIndex === 0) return 1;
+    if (meta.type === 'divisor') return 2;
+    if (meta.type === 'quotient') return 10 + meta.digitIndex * 10;
+    if (meta.type === 'product') return 10 + meta.stepIndex * 10 + 1 + (meta.offsetFromRight === 1 ? 0 : 1);
+    if (meta.type === 'dividend') return 10 + meta.digitIndex * 10 + 3;
+    if (meta.type === 'partial') return 10 + meta.stepIndex * 10 + 4 + (meta.offsetFromRight === 1 ? 0 : 1);
+    if (meta.type === 'remainder') return 500;
+    return 999;
+  }
+
+  function renderHintLog() {
+    if (hintLogItems.length === 0) {
+      hintLogPanel.style.display = 'none';
+      hintLogList.innerHTML = '';
+      return;
+    }
+    hintLogPanel.style.display = 'block';
+    hintLogTitle.textContent = t('hint_log_title');
+    hintLogList.innerHTML = '';
+    hintLogItems.forEach(item => {
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>#${item.entryNo} — ${escapeHTML(item.label)}:</strong> ` +
+        `<span class="logic-digit">${escapeHTML(item.digit)}</span> — ${escapeHTML(item.reason)}`;
+      hintLogList.appendChild(li);
+    });
+  }
+
+  function giveHint() {
+    if (revealed || solved || !currentPuzzle) return;
+    if (entries.length === 0) return;
+
+    const order = [...entries].sort((a, b) => hintPriority(a.meta) - hintPriority(b.meta));
+    let target = null;
+    for (const entry of order) {
+      if (entry.input.disabled) continue;
+      if (entry.input.value === entry.correctDigit) continue;
+      target = entry;
+      break;
+    }
+
+    if (!target) {
+      checkAnswers();
+      return;
+    }
+
+    startTimer();
+
+    clearBoxCheckState(target);
+    target.input.value = target.correctDigit;
+    target.input.classList.add('hinted');
+    target.wrap.classList.add('is-hinted', 'is-filled');
+    target.input.disabled = true;
+    hintCount++;
+
+    const label = entryLabel(target.meta, currentPuzzle.info);
+    const reason = entryReason(target, currentPuzzle.info);
+    hintLogItems.push({
+      entryNo: target.index + 1,
+      label,
+      digit: target.correctDigit,
+      reason
+    });
+    renderHintLog();
+
+    updateEntryIndicators();
+    statusBanner.textContent = t('status_hinted');
+    statusBanner.className = 'status-banner';
+
+    checkIfAllFilled();
+  }
+
+  // =========================================================
+  // 10. CHECK, SHOW ANSWER, CLEAR, SOLVE
+  // =========================================================
+
+  function checkIfAllFilled() {
+    const allFilled = entries.every(e => e.input.value !== '');
+    if (allFilled && !revealed && !solved) checkAnswers();
+  }
+
+  function checkAnswers() {
+    if (revealed) return;
+
+    let allCorrect = true;
+    let firstWrong = null;
+
+    entries.forEach((entry) => {
+      if (entry.input.classList.contains('hinted')) return;
+
+      clearBoxCheckState(entry);
+      const val = entry.input.value.trim();
+      if (val === entry.correctDigit) {
+        entry.input.classList.add('correct');
+        entry.wrap.classList.add('is-correct');
+      } else {
+        allCorrect = false;
+        if (val !== '') {
+          entry.input.classList.add('wrong');
+          entry.wrap.classList.add('is-wrong');
+        }
+        if (firstWrong === null) firstWrong = entry;
+      }
+    });
+
+    updateEntryIndicators();
+
+    if (allCorrect) {
+      solved = true;
+      if (timerRunning) pauseTimer();
+      hintBtn.disabled = true;
+      const hintsPart = hintCount > 0 ? ` (${t('hint_used')}: ${hintCount})` : '';
+      statusBanner.textContent = t('status_solved_prefix') + formatTime(timerElapsed) + hintsPart;
+      statusBanner.className = 'status-banner solved';
+      entries.forEach(e => e.input.blur());
+    } else {
+      statusBanner.textContent = t('status_wrong');
+      statusBanner.className = 'status-banner';
+      if (firstWrong) firstWrong.input.focus();
+    }
+  }
+
+  function showAnswer() {
+    revealed = true;
+    solved = false;
+    pauseTimer();
+    hintBtn.disabled = true;
+
+    entries.forEach((entry) => {
+      clearBoxCheckState(entry);
+      entry.input.classList.remove('hinted');
+      entry.wrap.classList.remove('is-hinted');
+      entry.input.value = entry.correctDigit;
+      entry.input.classList.add('revealed');
+      entry.wrap.classList.add('is-revealed', 'is-filled');
+      entry.input.disabled = true;
+    });
+
+    updateEntryIndicators();
+    statusBanner.textContent = t('status_revealed');
+    statusBanner.className = 'status-banner revealed-text';
+    logicBtn.style.display = 'inline-block';
+  }
+
+  function clearEntries() {
+    if (revealed) return;
+    entries.forEach((entry) => {
+      entry.input.value = '';
+      entry.input.disabled = false;
+      entry.input.classList.remove('hinted');
+      entry.wrap.classList.remove('is-hinted');
+      clearBoxCheckState(entry);
+      entry.wrap.classList.remove('is-filled');
+    });
+    hintCount = 0;
+    hintLogItems = [];
+    renderHintLog();
+    resetTimer();
+    updateEntryIndicators();
+    statusBanner.textContent = t('status_cleared');
+    statusBanner.className = 'status-banner';
+    hintBtn.disabled = false;
+    if (entries.length) entries[0].input.focus();
+  }
+
+  // =========================================================
+  // 11. LOGIC DETAILS GENERATOR
+  // =========================================================
+
+  function entryLabel(meta, info) {
+    if (meta.type === 'divisor') return LT('label_divisor');
+    if (meta.type === 'quotient') return fmt(LT('label_quotient'), { i: meta.digitIndex + 1 });
+    if (meta.type === 'dividend') return fmt(LT('label_dividend'), { i: meta.digitIndex + 1 });
+    if (meta.type === 'remainder') return LT('label_remainder');
+
+    if (meta.type === 'partial') {
+      const step = meta.stepIndex + 1;
+      const len = info.steps[meta.stepIndex].partialDigits.length;
+      if (len === 2) {
+        return fmt(LT(meta.offsetFromRight === 1 ? 'label_partial_left' : 'label_partial_right'), { step });
+      }
+      return fmt(LT('label_partial_single'), { step });
+    }
+
+    if (meta.type === 'product') {
+      const step = meta.stepIndex + 1;
+      const len = info.steps[meta.stepIndex].prodDigits.length;
+      if (len === 2) {
+        return fmt(LT(meta.offsetFromRight === 1 ? 'label_product_left' : 'label_product_right'), { step });
+      }
+      return fmt(LT('label_product_single'), { step });
+    }
+
+    return '';
+  }
+
+  function entryOrder(meta) {
+    if (meta.type === 'divisor') return 0;
+    if (meta.type === 'quotient') return 10 + meta.digitIndex;
+    if (meta.type === 'dividend') return 20 + meta.digitIndex;
+    if (meta.type === 'partial') return 30 + meta.stepIndex * 10 + meta.digitIndex;
+    if (meta.type === 'product') return 40 + meta.stepIndex * 10 + meta.digitIndex;
+    if (meta.type === 'remainder') return 90;
+    return 99;
+  }
+
+  function entryReason(entry, info) {
+    const m = entry.meta;
+    const D = info.divisor;
+    const N = info.N;
+    const R = info.remainder;
+
+    const partialVal = s => Number(info.steps[s].partialDigits.join(''));
+    const prodVal = s => Number(info.steps[s].prodDigits.join(''));
+
+    if (m.type === 'divisor') {
+      const qLast = info.qDigits[N - 1];
+      const prodLast = prodVal(N - 1);
+      const partialLast = partialVal(N - 1);
+      return fmt(LT('entryDivisor'), { D, qLast, prodLast, R, partialLast });
+    }
+
+    if (m.type === 'quotient') {
+      const i = m.digitIndex;
+      const s = i;
+      const q = info.qDigits[i];
+      const p = partialVal(s);
+      const prod = prodVal(s);
+      const rem = info.steps[s].nextRem;
+      return fmt(LT(i === 0 ? 'entryQuotientFirst' : 'entryQuotient'), { step: s + 1, D, q, p, prod, rem });
+    }
+
+    if (m.type === 'dividend') {
+      const i = m.digitIndex;
+      const a = info.aDigits[i];
+      const p = partialVal(i);
+      if (i === 0) return fmt(LT('entryDividendFirst'), { a });
+      return fmt(LT('entryDividend'), { i: i + 1, a, step: i + 1, p });
+    }
+
+    if (m.type === 'partial') {
+      const s = m.stepIndex;
+      const step = s + 1;
+      const len = info.steps[s].partialDigits.length;
+      const p = partialVal(s);
+      const a = info.aDigits[s];
+
+      if (len === 1) return fmt(LT('entryPartialSingle'), { step, a, p });
+      if (m.offsetFromRight === 1) {
+        const prevRem = info.steps[s - 1].nextRem;
+        return fmt(LT('entryPartialLeft'), { step, prevStep: s, prevRem });
+      }
+      return fmt(LT('entryPartialRight'), { step, a });
+    }
+
+    if (m.type === 'product') {
+      const s = m.stepIndex;
+      const step = s + 1;
+      const len = info.steps[s].prodDigits.length;
+      const q = info.qDigits[s];
+      const prod = prodVal(s);
+
+      if (len === 1) return fmt(LT('entryProductSingle'), { step, D, q, prod });
+      if (m.offsetFromRight === 1) return fmt(LT('entryProductLeft'), { step, D, q, prod });
+      return fmt(LT('entryProductRight'), { step, D, q, prod });
+    }
+
+    if (m.type === 'remainder') {
+      const p = partialVal(N - 1);
+      const prod = prodVal(N - 1);
+      return fmt(LT('entryRemainder'), { p, prod, R, D });
+    }
+
+    return '';
+  }
+
+  function generateLogicHTML() {
+    if (!currentPuzzle) return '';
+    const info = currentPuzzle.info;
+    const clueList = currentPuzzle.clueList || [];
+    const givenCells = currentPuzzle.givenCells || [];
+    const N = info.N;
+    const D = info.divisor;
+    const R = info.remainder;
+
+    const idx = buildClueIndex(clueList);
+    const totalCount = countSolutions(info, clueList, { cap: 200 });
+
+    const partialVal = s => Number(info.steps[s].partialDigits.join(''));
+    const prodVal = s => Number(info.steps[s].prodDigits.join(''));
+
+    // Last-step candidates
+    const lastS = N - 1;
+    const lastStep = info.steps[lastS];
+    const prodLenLast = lastStep.prodDigits.length;
+    const partialLenLast = lastStep.partialDigits.length;
+    const Ruse = idx.remainder !== null ? idx.remainder : info.remainder;
+
+    const productCluesLast = idx.product.get(lastS) || [];
+    const partialCluesLast = idx.partial.get(lastS) || [];
+
+    const candidates = [];
+    for (let d = 2; d <= 9; d++) {
+      if (idx.divisor.length && !idx.divisor.includes(d)) continue;
+      for (let q = 1; q <= 9; q++) {
+        const prod = d * q;
+        if (String(prod).length !== prodLenLast) continue;
+
+        let ok = true;
+        for (const c of productCluesLast) {
+          if (c.offset >= prodLenLast || digitAtOffset(prod, c.offset) !== c.value) { ok = false; break; }
+        }
+        if (!ok) continue;
+
+        if (Ruse >= d) continue;
+        const P = prod + Ruse;
+        if (String(P).length !== partialLenLast) continue;
+
+        for (const c of partialCluesLast) {
+          if (c.offset >= partialLenLast || digitAtOffset(P, c.offset) !== c.value) { ok = false; break; }
+        }
+        if (!ok) continue;
+
+        candidates.push({ D: d, q, prod, P });
+      }
+    }
+
+    const survivors = candidates.filter(c =>
+      countSolutions(info, clueList, { fixedD: c.D, fixedLastQ: c.q, cap: 1 }) > 0
+    );
+
+    // Clues HTML
+    let cluesHTML = '';
+    if (givenCells.length === 0) {
+      cluesHTML = `<li>${escapeHTML(LT('noClues'))}</li>`;
+    } else {
+      givenCells.forEach(g => {
+        const m = g.meta;
+        let text;
+        if (m.type === 'remainder') {
+          text = fmt(LT('clue_remainder'), { v: g.value });
+        } else if (m.type === 'partial') {
+          text = fmt(LT('clue_partial_left'), { step: m.stepIndex + 1, v: g.value });
+        } else {
+          text = fmt(LT('genericClue'), { label: entryLabel(m, info), v: g.value });
+        }
+        cluesHTML += `<li>${escapeHTML(text)}</li>`;
+      });
+    }
+
+    // Grid structure constraints
+    let consHTML = '';
+    info.steps.forEach((step, s) => {
+      const stepNo = s + 1;
+      consHTML += `<li>${escapeHTML(fmt(LT(step.prodDigits.length === 1 ? 'cons_prod_1' : 'cons_prod_2'), { step: stepNo }))}</li>`;
+      if (s > 0) {
+        consHTML += `<li>${escapeHTML(fmt(LT(step.partialDigits.length === 2 ? 'cons_partial_2' : 'cons_partial_1'), {
+          step: stepNo,
+          prevStep: s
+        }))}</li>`;
+      }
+    });
+
+    // Deduction chain
+    let dedHTML = '';
+    if (candidates.length === 0) {
+      dedHTML += `<li>${escapeHTML(LT('noCandidates'))}</li>`;
+    } else {
+      const candList = candidates.map(c =>
+        fmt(LT('candidateItem'), {
+          D: c.D, step: lastS + 1, q: c.q, prod: c.prod, R: Ruse, P: c.P
+        })
+      ).join('<br>');
+      dedHTML += `<li>${escapeHTML(fmt(LT('lastStepIntro'), {
+        R: Ruse, prodLen: prodLenLast, partialLen: partialLenLast
+      }))}<br><span class="logic-cand">${escapeHTML(candList)}</span></li>`;
+
+      if (survivors.length === 1) {
+        dedHTML += `<li>${escapeHTML(fmt(LT('lastStepSurvive'), {
+          D: survivors[0].D, q: survivors[0].q
+        }))}</li>`;
+      } else {
+        dedHTML += `<li>${escapeHTML(fmt(LT('multipleSurvive'), {
+          D: D, q: info.qDigits[N - 1]
+        }))}</li>`;
+      }
+    }
+
+    // Step narration
+    for (let s = 0; s < N; s++) {
+      const stepNo = s + 1;
+      const p = partialVal(s);
+      const prod = prodVal(s);
+      const q = info.qDigits[s];
+      const rem = info.steps[s].nextRem;
+      const a = info.aDigits[s];
+
+      if (s === 0) {
+        dedHTML += `<li>${escapeHTML(fmt(LT('step0'), { p, D, q1: q, prod, rem }))}</li>`;
+      } else if (info.steps[s].partialDigits.length === 1) {
+        dedHTML += `<li>${escapeHTML(fmt(LT('stepSinglePartial'), { step: stepNo, a, p, D, q, prod, rem }))}</li>`;
+      } else {
+        const prevRem = info.steps[s - 1].nextRem;
+        dedHTML += `<li>${escapeHTML(fmt(LT('stepN'), {
+          step: stepNo, a, prevRem, p, D, q, prod, rem
+        }))}</li>`;
+      }
+    }
+    dedHTML += `<li>${escapeHTML(fmt(LT('finalRemLine'), {
+      p: partialVal(N - 1), prod: prodVal(N - 1), rem: R
+    }))}</li>`;
+
+    if (totalCount >= 2) {
+      const shown = totalCount >= 200 ? '200+' : String(totalCount);
+      dedHTML += `<li class="logic-note">${escapeHTML(fmt(LT('multiSolutionNote'), { count: shown }))}</li>`;
+    }
+
+    // Per-entry logic
+    const sortedEntries = [...entries].sort((a, b) => entryOrder(a.meta) - entryOrder(b.meta));
+    let entriesHTML = '';
+    sortedEntries.forEach(entry => {
+      const label = entryLabel(entry.meta, info);
+      const digit = entry.correctDigit;
+      const reason = entryReason(entry, info);
+      entriesHTML += `<li><strong>${escapeHTML(fmt(LT('entryLabelPrefix'), { n: entry.index + 1 }))} — ${escapeHTML(label)}:</strong> ` +
+        `<span class="logic-digit">${escapeHTML(digit)}</span> — ${escapeHTML(reason)}</li>`;
+    });
+
+    return `
+      <h3>${escapeHTML(LT('cluesHeading'))}</h3>
+      <ul>${cluesHTML}</ul>
+      <h3>${escapeHTML(LT('structureHeading'))}</h3>
+      <ul>${consHTML}</ul>
+      <h3>${escapeHTML(LT('deductionHeading'))}</h3>
+      <ul>${dedHTML}</ul>
+      <h3>${escapeHTML(LT('entriesHeading'))}</h3>
+      <ol>${entriesHTML}</ol>
+    `;
+  }
+
+  function openLogicModal() {
+    logicContent.innerHTML = generateLogicHTML();
+    logicOverlay.classList.remove('hidden');
+  }
+
+  // =========================================================
+  // 12. LANGUAGE APPLICATION
+  // =========================================================
+
+  function applyLanguage() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      el.textContent = t(key);
+    });
+
+    updatePauseButtonLabel();
+
+    if (hintLogItems.length > 0) {
+      renderHintLog();
+    } else {
+      hintLogTitle.textContent = t('hint_log_title');
+    }
+
+    if (entries.length > 0) {
+      if (activeEntryIdx >= 0) setActiveEntry(activeEntryIdx);
+      else entryIndicator.textContent = `${t('entry_prefix')} #- / ${entries.length}`;
+      updateEntryIndicators();
+    } else {
+      entryIndicator.textContent = `${t('entry_prefix')} #1 / 0`;
+      progressSummary.textContent = `${t('filled_prefix')}: 0 / 0 · ${t('hint_used')}: 0`;
+    }
+  }
+
+  function selectLanguage(lang) {
+    const changed = lang !== currentLang;
+    currentLang = lang;
+    applyLanguage();
+    introOverlay.classList.add('hidden');
+
+    if (!currentPuzzle || changed) {
+      loadNewPuzzle(false);
+    } else {
+      updatePauseButtonLabel();
+      updateEntryIndicators();
+    }
+  }
+
+  // =========================================================
+  // 13. EVENT BINDINGS
+  // =========================================================
+
+  function loadNewPuzzle(isNewButtonClick = false) {
+    const mode = modeSelect.value;
+    const difficulty = difficultySelect.value;
+    const config = generatePuzzleConfig(mode, difficulty, isNewButtonClick);
+    renderPuzzle(config);
+  }
+
+  newPuzzleBtn.addEventListener('click', () => loadNewPuzzle(true));
+  modeSelect.addEventListener('change', () => loadNewPuzzle(false));
+  difficultySelect.addEventListener('change', () => loadNewPuzzle(false));
+  checkBtn.addEventListener('click', checkAnswers);
+  showAnswerBtn.addEventListener('click', showAnswer);
+  hintBtn.addEventListener('click', giveHint);
+  clearBtn.addEventListener('click', clearEntries);
+  logicBtn.addEventListener('click', openLogicModal);
+
+  logicCloseBtn.addEventListener('click', () => logicOverlay.classList.add('hidden'));
+
+  logicOverlay.addEventListener('click', (e) => {
+    if (e.target === logicOverlay) logicOverlay.classList.add('hidden');
+  });
+
+  changeLangBtn.addEventListener('click', () => {
+    if (timerRunning) pauseTimer();
+    logicOverlay.classList.add('hidden');
+    introOverlay.classList.remove('hidden');
+  });
+
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => selectLanguage(btn.dataset.lang));
+  });
+
+  // Initial UI language (English) behind intro overlay
+  applyLanguage();
+})();
+</script>
+</body>
+</html>
